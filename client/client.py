@@ -23,7 +23,10 @@ for sequence_number in range(total_packets):
     end = start + PACKET_SIZE
     payload = file_data[start:end]
 
-    header = f"DATA|{sequence_number}|{total_packets}|{file_name}|".encode("utf-8")
+    # DATA paketi:
+    # DATA|sequence_number|total_packets|file_name|payload
+    packet_type = "DATA"
+    header = f"{packet_type}|{sequence_number}|{total_packets}|{file_name}|".encode("utf-8")
     packet = header + payload
 
     client_socket.sendto(packet, (SERVER_HOST, SERVER_PORT))
@@ -31,7 +34,7 @@ for sequence_number in range(total_packets):
     ack_data, _ = client_socket.recvfrom(1024)
     ack_message = ack_data.decode("utf-8")
 
-    print(f"Paket {sequence_number} gönderildi, ACK alındı: {ack_message}")
+    print(f"Paket gönderildi: sequence_number={sequence_number}, alınan ACK={ack_message}")
 
 finish_message = f"FIN|{file_name}".encode("utf-8")
 client_socket.sendto(finish_message, (SERVER_HOST, SERVER_PORT))
