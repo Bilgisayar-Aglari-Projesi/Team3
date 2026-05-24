@@ -1,0 +1,36 @@
+# Python cache
+__pycache__/
+*.py[cod]
+*$py.class
+
+# Virtual environment
+venv/
+env/
+.venv/
+
+# IDE / editor
+.vscode/
+.idea/
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# Logs and generated outputs
+logs/*.csv
+logs/*.log
+
+# Received/generated transferred files
+received/*
+!received/.gitkeep
+
+# Generated test files
+test_files/generated_*
+test_files/*.bin
+
+# Temporary files
+*.tmp
+*.bak
+
+# Environment files
+.env

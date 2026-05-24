@@ -17,7 +17,7 @@ file_name = None
 total_packets = 0
 
 while True:
-    data, client_address = server_socket.recvfrom(2048)
+    data, client_address = server_socket.recvfrom(65535)
 
     # FIN paketi: aktarımın bittiğini belirtir
     if data.startswith(b"FIN|"):
