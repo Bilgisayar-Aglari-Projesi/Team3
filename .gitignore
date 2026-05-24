@@ -34,3 +34,18 @@ test_files/*.bin
 
 # Environment files
 .env
+
+# Root generated logs/templates
+*.csv
+*.log
+
+# Received/generated transferred files
+received/*
+!received/.gitkeep
+
+# Generated test files
+test_files/*
+!test_files/.gitkeep
+
+# Local test outputs
+*.out
