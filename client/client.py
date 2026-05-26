@@ -4,6 +4,7 @@ import csv
 import time
 import argparse
 import random
+import hashlib
 from datetime import datetime
 
 DEFAULT_SERVER_HOST = "127.0.0.1"
@@ -57,6 +58,11 @@ def log_event(
             retry_count,
             message
         ])
+
+
+def calculate_sha256_hash(file_data):
+    """Dosya verisinin SHA-256 hash değerini hesaplar."""
+    return hashlib.sha256(file_data).hexdigest()
 
 
 def parse_args():
@@ -127,6 +133,7 @@ def main():
 
         total_packets = (len(file_data) + packet_size - 1) // packet_size
         file_name = os.path.basename(file_path)
+        file_hash = calculate_sha256_hash(file_data)
 
         print("=" * 50)
         print("Deney senaryosu:", scenario)
@@ -137,6 +144,7 @@ def main():
         print("Maksimum tekrar:", max_retries)
         print("Toplam paket sayısı:", total_packets)
         print("Yapay kayıp oranı:", loss_rate)
+        print("SHA-256 hash:", file_hash)
         print("=" * 50)
 
         log_event(
@@ -146,7 +154,7 @@ def main():
             "SUCCESS",
             "-",
             "-",
-            f"file={file_name}, size={len(file_data)}, packet_size={packet_size}, timeout={timeout}, max_retries={max_retries}, loss_rate={loss_rate}"
+            f"file={file_name}, size={len(file_data)}, packet_size={packet_size}, timeout={timeout}, max_retries={max_retries}, loss_rate={loss_rate}, sha256={file_hash}"
         )
 
         transfer_start_time = time.time()
@@ -280,13 +288,13 @@ def main():
 
                 return
 
-        finish_message = f"FIN|{file_name}".encode("utf-8")
+        finish_message = f"FIN|{file_name}|{file_hash}".encode("utf-8")
         client_socket.sendto(finish_message, (server_host, server_port))
 
         transfer_end_time = time.time()
         total_time = round(transfer_end_time - transfer_start_time, 3)
 
-        log_event(scenario, "FIN", "-", "SENT", "-", "-", "FIN packet sent")
+        log_event(scenario, "FIN", "-", "SENT", "-", "-", f"FIN packet sent, sha256={file_hash}")
         log_event(
             scenario,
             "END",
@@ -305,6 +313,7 @@ def main():
         print("Yapay kayıp sayısı:", simulated_loss_count)
         print("Timeout sayısı:", timeout_count)
         print("Yeniden gönderim sayısı:", retransmission_count)
+        print("Gönderilen dosya SHA-256:", file_hash)
         print("=" * 50)
 
     finally:
