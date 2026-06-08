@@ -9,36 +9,57 @@
 
 ## Proje Hakkında
 
-NetProbe, UDP protokolü üzerine uygulama katmanında güvenilir dosya aktarım mekanizması inşa edecek, aktarım sürecini izleyecek ve ağ performans metriklerini analiz edecek bütünleşik bir platform olarak geliştirilecektir.
+NetProbe, UDP protokolü üzerine uygulama katmanında güvenilir dosya aktarımı sağlayan, aktarım sürecini loglayan ve ağ performans metriklerini analiz eden bir dönem projesidir.
 
-UDP'nin doğasında bulunmayan güvenilirlik özellikleri (sequence number, ACK, timeout, retransmission) bu projede sıfırdan tasarlanacak ve uygulanacaktır.
+UDP protokolü doğası gereği bağlantısızdır ve TCP'deki gibi hazır güvenilirlik mekanizmaları sunmaz. Bu projede UDP üzerinde aşağıdaki mekanizmalar uygulama katmanında gerçekleştirilmiştir:
+
+- Paketleri sıra numarası ile gönderme
+- Her paket için ACK alma
+- ACK gelmezse timeout sonrası yeniden gönderim yapma
+- Yapay paket kaybı ile ağ koşullarını test etme
+- Aktarım sonunda SHA-256 hash ile dosya bütünlüğünü doğrulama
+- Log dosyaları üzerinden performans metrikleri çıkarma
+- RTT ve olay sayıları için analiz çıktıları üretme
 
 ---
 
 ## Proje Yapısı
 
-```
+```text
 NetProbe-Team3/
 │
 ├── client/
-│   └── client.py   
+│   └── client.py
 │
 ├── server/
-│   └── server.py          
+│   └── server.py
 │
 ├── analysis/
-│   ├── analyzer.py         
-│   └── plot.py             
+│   ├── analyzer.py
+│   └── results/
+│       ├── metrics_summary.csv
+│       ├── event_counts.csv
+│       ├── rtt_values.csv
+│       ├── event_counts.png
+│       └── rtt_per_packet.png
 │
-├── logs/                   
-├── received/               
+├── logs/
+│   └── client_log.csv
 │
-├── config.py               
+├── received/
+│
+├── test_dosyalari/
+│   ├── test1.txt
+│   ├── test2.txt
+│   ├── test3.txt
+│   └── test4.txt
+│
+├── log_template.json
+├── config.py
+├── log.py
 ├── requirements.txt
 └── README.md
 ```
-
----
 
 ## Kurulum
 
@@ -47,157 +68,260 @@ NetProbe-Team3/
 - Python 3.8+
 - pip
 
-### Bağımlılıkları Yükle
+### Bağımlılıkları Yükleme
 
 ```bash
 pip install -r requirements.txt
 ```
 
-`requirements.txt` içeriği:
-```
+Kullanılan temel bağımlılıklar:
+
+```text
 matplotlib
 pandas
 ```
 
-> Temel socket ve threading modülleri Python standart kütüphanesinde yer aldığından ayrıca kurulum gerektirmez.
+Ayrıca `socket`, `csv`, `time`, `argparse`, `random`, `hashlib`, `os`, `json` ve `datetime` gibi modüller Python standart kütüphanesinden kullanılmıştır.
 
 ---
 
 ## Kullanım
 
-### 1. Sunucuyu Başlat
+### 1. Sunucuyu Başlatma
+
+İlk terminalde sunucu çalıştırılır:
 
 ```bash
 python server/server.py
 ```
 
-Sunucu varsayılan olarak `0.0.0.0:9000` adresini dinleyecektir. Port ve diğer parametreler `config.py` üzerinden değiştirilebilecektir.
+Sunucu varsayılan olarak UDP üzerinden `9000` portunu dinler.
 
-### 2. İstemciyi Çalıştır
+---
+
+### 2. Test Dosyalarını Oluşturma
+
+Test amaçlı farklı boyutlarda dosyalar oluşturmak için:
 
 ```bash
-python client/client.py --file <dosya_yolu>
+python log.py
 ```
 
-**Örnek:**
+Bu komut `test_dosyalari/` klasörü altında örnek test dosyaları oluşturur:
+
+| Dosya | Yaklaşık Boyut | Amaç |
+|---|---:|---|
+| `test1.txt` | 10 KB | Küçük dosya aktarımı |
+| `test2.txt` | 500 KB | Orta boy dosya aktarımı |
+| `test3.txt` | 5 MB | Büyük dosya aktarımı |
+| `test4.txt` | 10 MB | Daha büyük dosya aktarımı |
+
+Aynı script ayrıca örnek `log_template.json` ve `log_template.csv` dosyalarını da üretir.
+
+---
+
+### 3. İstemciyi Çalıştırma
+
+İkinci terminalde istemci çalıştırılır:
+
 ```bash
-python client/client.py --file test_files/ornek.pdf
+python client/client.py --file test_dosyalari/test3.txt
 ```
 
-**Opsiyonel parametreler:**
-
-| Parametre       |  Varsayılan  | Açıklama  
-|---|---|---|
-| `--host`        |  `127.0.0.1` | Sunucu IP adresi  
-| `--port`        |  `9000`      | Sunucu portu  
-| `--packet-size` |  `1024`      | Paket boyutu (byte)  
-| `--timeout`     |  `0.5`       | Timeout süresi (saniye)  
-| `--max-retries` |  `5`         | Maksimum yeniden gönderim sayısı  
-| `--loss-rate`   |  `0.0`       | Yapay paket kaybı oranı (0.0–1.0)  
-
-### 3. Performans Analizi
+Örnek parametreli kullanım:
 
 ```bash
-python analysis/analyzer.py --log logs/transfer_<timestamp>.csv
-python analysis/plot.py --log logs/transfer_<timestamp>.csv
+python client/client.py --scenario manual-test --file test_dosyalari/test3.txt --packet-size 1024 --timeout 0.5 --loss-rate 0.0
+```
+
+Yapay paket kaybı test örneği:
+
+```bash
+python client/client.py --scenario loss-10 --file test_dosyalari/test3.txt --packet-size 1024 --timeout 0.5 --loss-rate 0.10
 ```
 
 ---
 
-## Yapılandırma
+## İstemci Parametreleri
 
-`config.py` dosyası üzerinden tüm sistem parametreleri merkezi olarak yönetilebilecektir:
-
-```python
-SERVER_HOST = "0.0.0.0"
-SERVER_PORT = 9000
-PACKET_SIZE = 1024       
-TIMEOUT     = 0.5        
-MAX_RETRIES = 5          
-LOSS_RATE   = 0.0        
-```
+| Parametre | Varsayılan | Açıklama |
+|---|---:|---|
+| `--file` | `test_dosyalari/test4.txt` | Gönderilecek dosya yolu |
+| `--host` | `127.0.0.1` | Sunucu IP adresi |
+| `--port` | `9000` | Sunucu portu |
+| `--packet-size` | `1024` | Paket boyutu, byte cinsinden |
+| `--timeout` | `0.5` | ACK bekleme süresi, saniye cinsinden |
+| `--max-retries` | `5` | Bir paket için maksimum tekrar gönderim sayısı |
+| `--loss-rate` | `0.0` | Yapay paket kaybı oranı. Örn: `0.10` = %10 |
+| `--scenario` | `manual-test` | Deney senaryosu adı |
 
 ---
 
-## Protokol Tasarımı
+## Uygulanan Protokol
 
-### Veri Paketi
+### DATA Paketi
+
+Client tarafında dosya parçalara ayrılır ve her parça UDP paketi olarak gönderilir.
+
+```text
+DATA|sequence_number|total_packets|file_name|payload
+```
 
 | Alan | Açıklama |
 |---|---|
-| `packet_type` | Paket türü (DATA / ACK / FIN) |
-| `sequence_number` | Paket sıra numarası |
-| `total_packets` | Toplam paket sayısı |
-| `payload_length` | Veri uzunluğu (byte) |
-| `checksum` | MD5 / CRC32 bütünlük değeri |
-| `payload` | Asıl veri |
+| `DATA` | Paketin veri paketi olduğunu belirtir |
+| `sequence_number` | Paketin sıra numarası |
+| `total_packets` | Dosyanın toplam kaç pakete bölündüğü |
+| `file_name` | Alıcı tarafta kaydedilecek dosya adı |
+| `payload` | Dosyanın ilgili byte parçası |
 
 ### ACK Paketi
 
-| Alan | Açıklama |
-|---|---|
-| `packet_type` | ACK |
-| `ack_number` | Onaylanan paket numarası |
-| `checksum` | Bütünlük değeri |
+Sunucu başarılı aldığı her paket için istemciye ACK döndürür.
 
-### Güvenilirlik Mekanizmaları
+```text
+ACK|sequence_number
+```
 
-- **Sequence Number:** Her paket benzersiz sıra numarasıyla etiketlenecektir.
-- **ACK:** Alıcı, her başarılı paketin karşılığında ACK gönderecektir.
-- **Timeout & Retransmission:** Belirlenen süre içinde ACK alınamazsa paket yeniden gönderilecektir (maks. 5 deneme).
-- **Duplicate Handling:** Tekrar eden paketler fark edilecek, dosyaya yazılmayacak; ACK tekrar gönderilecektir.
-- **Bütünlük Kontrolü:** Aktarım sonunda hash karşılaştırması (MD5) yapılacaktır.
+İstemci beklediği ACK değerini kontrol eder. Yanlış ACK alınırsa veya ACK gelmezse paket yeniden gönderilir.
+
+### FIN Paketi
+
+Tüm veri paketleri başarıyla gönderildikten sonra istemci aktarımı bitirmek için FIN mesajı gönderir.
+
+```text
+FIN|file_name|sha256_hash
+```
+
+Bu mesajla birlikte dosyanın SHA-256 hash değeri de sunucuya gönderilir. Böylece aktarım sonunda dosya bütünlüğü kontrol edilebilir.
 
 ---
 
-## Performans Metrikleri
+## Uygulanan Güvenilirlik Mekanizmaları
 
-Her aktarım sonunda aşağıdaki metrikler hesaplanacak ve log dosyasına kaydedilecektir:
+| Mekanizma | Projedeki Durum |
+|---|---|
+| Sequence Number | Her DATA paketi sıra numarası ile gönderildi |
+| ACK Kontrolü | Her paket için `ACK|sequence_number` yanıtı beklendi |
+| Timeout | ACK gelmezse timeout oluştu |
+| Retransmission | Timeout veya hatalı ACK durumunda paket tekrar gönderildi |
+| Max Retry | Paket için maksimum tekrar sayısı sınırlandı |
+| Yapay Paket Kaybı | `--loss-rate` parametresi ile test edildi |
+| Hash Kontrolü | Aktarım sonunda SHA-256 hash değeri FIN mesajına eklendi |
+| Loglama | START, SEND, ACK, TIMEOUT, FAILED, FIN ve END olayları CSV olarak kaydedildi |
+
+---
+
+## Loglama
+
+İstemci tarafında tüm aktarım olayları `logs/client_log.csv` dosyasına kaydedilir.
+
+CSV kolonları:
+
+```text
+timestamp,scenario,event_type,packet_no,status,rtt_ms,retry_count,message
+```
+
+Kayıt altına alınan olay türleri:
+
+| Olay | Açıklama |
+|---|---|
+| `START` | Aktarım başlangıcı ve deney parametreleri |
+| `SEND` | Paket gönderimi veya simüle edilmiş paket kaybı |
+| `ACK` | ACK alımı ve RTT ölçümü |
+| `TIMEOUT` | ACK gelmediği için tekrar gönderim gerektiren durum |
+| `FAILED` | Maksimum tekrar sayısı aşıldığında aktarımın başarısız olması |
+| `FIN` | Dosya aktarımının bitiş mesajı |
+| `END` | Aktarımın tamamlanması ve özet bilgiler |
+
+Örnek log satırı:
+
+```text
+2026-06-08 17:16:06.827,manual-test,START,-,SUCCESS,-,-,"file=test3.txt, size=5120000, packet_size=1024, timeout=0.5, max_retries=5, loss_rate=0.0, sha256=..."
+```
+
+---
+
+## Performans Analizi
+
+Aktarım tamamlandıktan sonra log dosyası üzerinden analiz yapılır:
+
+```bash
+python analysis/analyzer.py
+```
+
+Analiz scripti `logs/client_log.csv` dosyasını okuyarak aşağıdaki metrikleri hesaplar:
 
 | Metrik | Açıklama |
 |---|---|
-| **Throughput** | Birim zamanda iletilen toplam veri (KB/s) |
-| **Goodput** | Birim zamanda başarıyla alınan faydalı veri (KB/s) |
-| **Packet Loss Rate** | Kayıp paket oranı (%) |
-| **Retransmission Rate** | Yeniden gönderim oranı (%) |
-| **Completion Time** | Toplam aktarım süresi (s) |
-| **Ortalama RTT** | Ortalama paket gidiş-dönüş gecikmesi (ms) |
+| `send_count` | Gönderim denemesi sayısı |
+| `ack_count` | Alınan ACK sayısı |
+| `timeout_count` | Timeout sayısı |
+| `failed_count` | Başarısız paket sayısı |
+| `fin_count` | FIN gönderim sayısı |
+| `simulated_loss_count` | Simüle edilen paket kaybı sayısı |
+| `retransmission_count` | Yeniden gönderim sayısı |
+| `completion_time_seconds` | Aktarım tamamlanma süresi |
+| `average_rtt_ms` | Ortalama RTT değeri |
+| `success_rate_percent` | ACK başarısı oranı |
+| `packet_loss_rate_percent` | Paket kaybı oranı |
+| `retransmission_rate_percent` | Yeniden gönderim oranı |
+| `throughput_bytes_per_sec` | Saniyede gönderilen toplam veri miktarı |
+| `goodput_bytes_per_sec` | Saniyede başarıyla iletilen faydalı veri miktarı |
+
+Analiz sonucunda `analysis/results/` altında şu dosyalar üretilir:
+
+| Çıktı | Açıklama |
+|---|---|
+| `metrics_summary.csv` | Metriklerin özet tablo hali |
+| `event_counts.csv` | Olay türlerine göre sayımlar |
+| `rtt_values.csv` | Paket bazlı RTT değerleri |
+| `event_counts.png` | Olay sayıları grafiği |
+| `rtt_per_packet.png` | Paketlere göre RTT grafiği |
 
 ---
 
-## Deney Senaryoları
+## Test Edilen Senaryolar
 
-Proje kapsamında aşağıdaki senaryoların test edilmesi planlanmaktadır:
+Projede farklı ağ ve aktarım koşullarını gözlemlemek için aşağıdaki senaryolar uygulanabilir hale getirilmiştir:
 
-| No | Senaryo | Amaç |
+| Senaryo | Örnek Kullanım | Amaç |
 |---|---|---|
-| 1 | Paket boyutu (256 / 512 / 1024 / 4096 B) | Throughput ve tamamlanma süresine etkisi |
-| 2 | Timeout değeri (0.1 / 0.5 / 1.0 / 2.0 s) | Gereksiz retransmission ve gecikme etkisi |
-| 3 | Kayıp oranı (%0 / %5 / %10 / %20) | Sistem davranışı ve dayanıklılık analizi |
-| 4 | Dosya boyutu (1 MB / 10 MB / 50 MB / 100 MB) | Ölçeklenebilirlik ve verimlilik karşılaştırması |
+| Manuel test | `--scenario manual-test` | Varsayılan aktarımın doğru çalıştığını görmek |
+| Dosya boyutu testi | `test1.txt`, `test2.txt`, `test3.txt`, `test4.txt` | Dosya boyutunun süre ve paket sayısına etkisini görmek |
+| Paket boyutu testi | `--packet-size 512`, `--packet-size 1024`, `--packet-size 2048` | Paket boyutunun performansa etkisini karşılaştırmak |
+| Timeout testi | `--timeout 0.1`, `--timeout 0.5`, `--timeout 1.0` | ACK bekleme süresinin retransmission davranışına etkisini gözlemlemek |
+| Kayıp oranı testi | `--loss-rate 0.05`, `--loss-rate 0.10`, `--loss-rate 0.20` | Paket kaybında sistemin dayanıklılığını test etmek |
 
 ---
 
-## Log Formatı
+## Örnek Test Sonucu
 
-Her aktarım için `logs/` dizininde CSV formatında olay kaydı oluşturulacaktır:
+Yüklenen örnek `client_log.csv` dosyasındaki manuel testlerde aşağıdaki sonuçlar gözlemlenmiştir:
 
-```
-timestamp,  event_type,    packet_no,     status, rtt_ms
-2025-01-01  10:00:00.123,  SEND,    42,   SUCCESS, —
-2025-01-01  10:00:00.456,  ACK,     42,   RECEIVED, 12.4
-2025-01-01  10:00:01.001,  TIMEOUT, 43,   RETRY,   —
-```
+| Değer | Sonuç |
+|---|---:|
+| Test edilen senaryo | `manual-test` |
+| Örnek dosya | `test4.txt` |
+| Dosya boyutu | 10.485.760 byte |
+| Paket boyutu | 1024 byte |
+| Gönderilen paket sayısı | 10.240 |
+| Simüle edilen kayıp | 0 |
+| Timeout | 0 |
+| Retransmission | 0 |
+| Tamamlanma süresi | 7.783 saniye |
+
+Bu sonuç, kayıpsız yerel test ortamında dosya aktarımının başarıyla tamamlandığını göstermektedir.
 
 ---
 
 ## Grup Bilgileri
 
-- Esma Bilen      | 23360859035
-- Yağmur Eraslan  | 23360859083
+- Esma Bilen | 23360859035
+- Yağmur Eraslan | 23360859083
 
 ---
 
 ## Lisans
 
-Bu proje, Bursa Teknik Üniversitesi Bilgisayar Ağları dersi kapsamında eğitim amaçlı geliştirilecektir.
+Bu proje, Bursa Teknik Üniversitesi Bilgisayar Ağları dersi kapsamında eğitim amaçlı geliştirilmiştir.
