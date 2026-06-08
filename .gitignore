@@ -24,10 +24,6 @@ logs/*.log
 received/*
 !received/.gitkeep
 
-# Generated test files
-test_files/generated_*
-test_files/*.bin
-
 # Temporary files
 *.tmp
 *.bak
@@ -42,10 +38,6 @@ test_files/*.bin
 # Received/generated transferred files
 received/*
 !received/.gitkeep
-
-# Generated test files
-test_files/*
-!test_files/.gitkeep
 
 # Local test outputs
 *.out
